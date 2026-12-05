@@ -21,20 +21,35 @@ function App() {
 
     try {
       const response = await fetch(
-  `${import.meta.env.VITE_API_BASE_URL || ""}/api/review`,
-  {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, language }),
-      });
+        `${import.meta.env.VITE_API_BASE_URL || ""}/api/review`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ code, language }),
+        }
+      );
 
-      const data = await response.json();
+      const responseText = await response.text();
+
+      let data;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          `Server returned an invalid response: ${responseText.slice(0, 200)}`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(data.message || "Review failed.");
       }
 
-      setReview(JSON.parse(data.review));
+      const reviewData = JSON.parse(data.review);
+      setReview(reviewData);
+
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
     } finally {
@@ -42,15 +57,24 @@ function App() {
     }
   };
 
+  const handleClear = () => {
+    setCode("");
+    setReview(null);
+    setError("");
+  };
+
   return (
     <main className="container">
       <header>
         <h1>AI Code Review Assistant</h1>
-        <p>Find bugs, security issues, and improve your code with AI.</p>
+        <p>
+          Find bugs, security issues, and improve your code with AI.
+        </p>
       </header>
 
       <section className="editor">
         <label htmlFor="language">Programming Language</label>
+
         <select
           id="language"
           value={language}
@@ -64,6 +88,7 @@ function App() {
         </select>
 
         <label htmlFor="code">Your Code</label>
+
         <textarea
           id="code"
           value={code}
@@ -73,22 +98,18 @@ function App() {
         />
 
         <div className="button-group">
-  <button onClick={handleReview} disabled={loading}>
-    {loading ? "Reviewing..." : "Review Code"}
-  </button>
+          <button onClick={handleReview} disabled={loading}>
+            {loading ? "Reviewing..." : "Review Code"}
+          </button>
 
-  <button
-    className="clear-button"
-    onClick={() => {
-      setCode("");
-      setReview(null);
-      setError("");
-    }}
-    disabled={loading}
-  >
-    Clear Code
-  </button>
-</div>
+          <button
+            className="clear-button"
+            onClick={handleClear}
+            disabled={loading}
+          >
+            Clear Code
+          </button>
+        </div>
       </section>
 
       {error && <p className="error">{error}</p>}
@@ -96,16 +117,16 @@ function App() {
       {review && (
         <section className="results">
           <h2>Review Results</h2>
-          <p><strong>Summary:</strong> {review.summary}</p>
+
+          <p>
+            <strong>Summary:</strong> {review.summary}
+          </p>
+
           <p>
             <strong>Overall Risk:</strong> {review.overallRisk}
           </p>
 
           <h3>Findings</h3>
-          <p>
-  Test Medium:
-  <span className="severity medium"> MEDIUM </span>
-</p>
 
           {review.findings.length === 0 ? (
             <p>No issues found!</p>
@@ -113,17 +134,23 @@ function App() {
             review.findings.map((finding, index) => (
               <article className="finding" key={index}>
                 <h4>{finding.issue}</h4>
+
                 <p>
-  <strong>Severity:</strong>{" "}
-  <span
-  className={`severity ${(finding.severity || "").trim().toLowerCase()}`}
->
-  {finding.severity}
-</span>
-</p>
+                  <strong>Severity:</strong>{" "}
+                  <span
+                    className={`severity ${(finding.severity || "")
+                      .trim()
+                      .toLowerCase()}`}
+                  >
+                    {finding.severity}
+                  </span>
+                </p>
+
                 <p>{finding.explanation}</p>
+
                 <p>
-                  <strong>Suggested Fix:</strong> {finding.suggestedFix}
+                  <strong>Suggested Fix:</strong>{" "}
+                  {finding.suggestedFix}
                 </p>
               </article>
             ))
